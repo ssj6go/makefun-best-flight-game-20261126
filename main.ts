@@ -1,37 +1,48 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Sky Ring Rally — the hand-in program for the make.fun best-flight-game bounty.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// Running this file stages the entry for grading, in three moves:
+//   - the playable game under game/ and its screenshots under screenshots/
+//     are copied out of this repository into the output folder;
+//   - the vendored make.fun library then inspects that folder and writes
+//     dossier.json into it, the summary the judge reads.
+// The output folder is /output inside the grader. Anywhere else, point
+// MAKEFUN_OUTPUT_DIR at a scratch folder instead, for instance:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+//
+// The game is static files only — game/index.html and its modules, with
+// three.js vendored under game/vendor/ — so it opens in a desktop browser
+// with no build step and no network request. To play it locally, serve
+// game/ with `node serve.ts` and open http://localhost:8080.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+// This file's own directory: the repository root, where game/ lives.
+const repoRoot = fileURLToPath(new URL('.', import.meta.url));
+// The folder the entry is staged in.
+const stageDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+// Stage the game first, then the screenshots. The screenshots folder is
+// created whether or not any shots are present, so the layout stays the same.
+mkdirSync(stageDir, { recursive: true });
+cpSync(join(repoRoot, 'game'), join(stageDir, 'game'), { recursive: true });
+const shotDir = join(stageDir, 'screenshots');
+mkdirSync(shotDir, { recursive: true });
+if (existsSync(join(repoRoot, 'screenshots'))) {
+  cpSync(join(repoRoot, 'screenshots'), shotDir, { recursive: true });
+}
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
-// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
-// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
+// Ask the library to describe the staged entry, using the caps from the
+// bounty's gate. Only the text budget shapes the bytes; the other caps
+// refuse an entry the scorer would refuse — more than 4 screenshots, one
+// over 256 KiB, more than 993 files or 48 MiB under game/, or a game path
+// over 1000 bytes (game/ shares the grader's 1000-entry output cap with
 // screenshots/ and dossier.json).
 writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, {
+  join(stageDir, 'dossier.json'),
+  buildDossier(stageDir, {
     text_max_bytes: 163840,
     screenshots: { max: 4, max_bytes: 262144 },
     game_max_files: 993,
